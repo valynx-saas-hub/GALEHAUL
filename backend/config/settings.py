@@ -123,6 +123,12 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.AllowAny",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "health": "60/min",
+        "analyze": "20/min",
+        "suggest": "40/min",
+        "heatmap": "10/min",
+    },
     "UNAUTHENTICATED_USER": None,
     "EXCEPTION_HANDLER": "trips.api.exceptions.api_exception_handler",
 }

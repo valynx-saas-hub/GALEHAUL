@@ -89,6 +89,24 @@ Use these after the public URL is up. Weather is live, so colors change by day.
 
 Do not commit `.env` files.
 
+### Push to GitHub manually (from this folder)
+
+```powershell
+cd "g:\Projects\spotter assesment"
+
+# One-time: sign in (browser opens for device code)
+& "${env:ProgramFiles}\GitHub CLI\gh.exe" auth login --hostname github.com --git-protocol https --web
+
+# Create public repo and push (change USER if not your GitHub username)
+& "${env:ProgramFiles}\GitHub CLI\gh.exe" repo create valynx-saas-hub --public --source=. --remote=origin --push
+
+# If the repo already exists on GitHub and you only need to push:
+# git remote add origin https://github.com/YOUR_USER/valynx-saas-hub.git
+# git push -u origin main
+```
+
+Confirm `git status` does not list `backend/.env` before pushing. After code changes, `git add -A`, `git commit -m "..."`, `git push`.
+
 ### Option A — Vercel full stack (one URL)
 
 1. Push the repo to GitHub.

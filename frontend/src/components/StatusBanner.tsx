@@ -1,15 +1,19 @@
 type StatusBannerProps = {
   health: "checking" | "ok" | "down" | "unconfigured";
+  healthMessage: string | null;
   loadingMessage: string | null;
   error: string | null;
   onRetry?: () => void;
+  onRetryHealth?: () => void;
 };
 
 export default function StatusBanner({
   health,
+  healthMessage,
   loadingMessage,
   error,
   onRetry,
+  onRetryHealth,
 }: StatusBannerProps) {
   if (error) {
     return (
@@ -35,8 +39,13 @@ export default function StatusBanner({
   if (health === "down") {
     return (
       <p className="status-banner is-error" role="status">
-        Analysis service is waking or unreachable. Hosted demos can take up to a
-        minute after idle. Retry shortly.
+        {healthMessage ??
+          "Analysis service is unreachable. Confirm the API is running and retry."}
+        {onRetryHealth ? (
+          <button type="button" className="text-button" onClick={onRetryHealth}>
+            Retry connection
+          </button>
+        ) : null}
       </p>
     );
   }
@@ -53,7 +62,7 @@ export default function StatusBanner({
   if (health === "checking") {
     return (
       <p className="status-banner" role="status">
-        Checking analysis service.
+        {healthMessage ?? "Checking analysis service."}
       </p>
     );
   }

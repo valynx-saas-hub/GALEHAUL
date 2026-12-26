@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { analyzeTrip, ApiError, checkHealth, fetchHeatmap } from "./api/client";
+import {
+  analyzeTrip,
+  ApiError,
+  apiBaseForDiagnostics,
+  checkHealth,
+  fetchHeatmap,
+} from "./api/client";
 import AppFooter from "./components/AppFooter";
 import CheckpointPanel from "./components/CheckpointPanel";
 import ForecastNote from "./components/ForecastNote";
@@ -114,11 +120,35 @@ export default function App() {
   const [heatmapVisible, setHeatmapVisible] = useState(true);
   const [heatmapStatus, setHeatmapStatus] = useState<string | null>(null);
 
+  function healthMessageFor(
+    state: HealthState,
+  ): string | null {
+    if (state === "checking") {
+      return import.meta.env.PROD
+        ? "Connecting to the analysis API. On free hosting the first request after idle can take up to a minute."
+        : "Checking analysis service.";
+    }
+    if (state === "down") {
+      const api = apiBaseForDiagnostics();
+      if (import.meta.env.DEV && !(import.meta.env.VITE_API_BASE ?? "").trim()) {
+        return "Cannot reach /api/health. Start Django on port 8000 (see README) while using npm run dev, or run scripts/build_frontend.py and open http://127.0.0.1:8000.";
+      }
+      if ((import.meta.env.VITE_API_BASE ?? "").trim()) {
+        return `Cannot reach the API (${api}). Check VITE_API_BASE, backend deploy, and CORS.`;
+      }
+      return `Cannot reach /api/health on this site. On Vercel set Root Directory to backend, set DJANGO_SECRET_KEY and MAPBOX_TOKEN, then redeploy. API target: ${api}.`;
+    }
+    return null;
+  }
+
   useEffect(() => {
     let cancelled = false;
     const controller = new AbortController();
 
     async function ping() {
+      if (!cancelled) {
+        setHealth((current) => (current === "ok" ? "ok" : "checking"));
+      }
       try {
         const status = await checkHealth(controller.signal);
         if (cancelled) {
@@ -144,7 +174,7 @@ export default function App() {
     void ping();
     const retry = window.setInterval(() => {
       void ping();
-    }, 15000);
+    }, 20000);
 
     return () => {
       cancelled = true;
@@ -286,6 +316,25 @@ export default function App() {
     });
   }
 
+  async function refreshHealthConnection() {
+    setHealth("checking");
+    setError(null);
+    try {
+      const status = await checkHealth();
+      if (!status.ok) {
+        setHealth("down");
+        return;
+      }
+      if (!status.routingConfigured) {
+        setHealth("unconfigured");
+        return;
+      }
+      setHealth("ok");
+    } catch {
+      setHealth("down");
+    }
+  }
+
   function handleRetry() {
     if (retryReadyAt && Date.now() < retryReadyAt) {
       const seconds = Math.max(1, Math.ceil((retryReadyAt - Date.now()) / 1000));
@@ -349,9 +398,13 @@ export default function App() {
 
           <StatusBanner
             health={health}
+            healthMessage={healthMessageFor(health)}
             loadingMessage={loadingMessage}
             error={error}
-            onRetry={error || health === "down" ? handleRetry : undefined}
+            onRetry={error ? handleRetry : undefined}
+            onRetryHealth={
+              health === "down" ? () => void refreshHealthConnection() : undefined
+            }
           />
 
           {analysis ? (

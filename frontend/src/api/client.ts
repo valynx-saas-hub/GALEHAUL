@@ -9,8 +9,14 @@ import type {
 
 const ANALYZE_TIMEOUT_MS = 85_000;
 const HEATMAP_TIMEOUT_MS = 85_000;
-const HEALTH_TIMEOUT_MS = 8_000;
+const HEALTH_TIMEOUT_MS = import.meta.env.PROD ? 45_000 : 12_000;
+const HEALTH_ATTEMPTS = import.meta.env.PROD ? 5 : 2;
+const HEALTH_RETRY_GAP_MS = 2_500;
 const API_BASE = (import.meta.env.VITE_API_BASE ?? "").trim().replace(/\/$/, "");
+
+export function apiBaseForDiagnostics(): string {
+  return API_BASE || "(same origin — /api)";
+}
 
 function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
@@ -46,27 +52,52 @@ export type HealthStatus = {
 };
 
 export async function checkHealth(signal?: AbortSignal): Promise<HealthStatus> {
+  let last: HealthStatus = { ok: false, routingConfigured: false };
+  for (let attempt = 0; attempt < HEALTH_ATTEMPTS; attempt += 1) {
+    last = await checkHealthOnce(signal);
+    if (last.ok) {
+      return last;
+    }
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    if (attempt < HEALTH_ATTEMPTS - 1) {
+      await wait(HEALTH_RETRY_GAP_MS, signal);
+    }
+  }
+  return last;
+}
+
+async function checkHealthOnce(signal?: AbortSignal): Promise<HealthStatus> {
+  const fail: HealthStatus = { ok: false, routingConfigured: false };
   try {
     const response = await fetchWithTimeout(apiUrl("/api/health"), {
       signal,
       timeoutMs: HEALTH_TIMEOUT_MS,
     });
     if (!response.ok) {
-      return { ok: false, routingConfigured: false };
+      return fail;
+    }
+    const contentType = response.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return fail;
     }
     const body = (await response.json()) as {
       status?: string;
       routing_configured?: boolean;
     };
+    if (body.status !== "ok") {
+      return fail;
+    }
     return {
-      ok: body.status === "ok",
+      ok: true,
       routingConfigured: body.routing_configured !== false,
     };
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
       throw error;
     }
-    return { ok: false, routingConfigured: false };
+    return fail;
   }
 }
 
