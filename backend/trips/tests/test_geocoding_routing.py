@@ -206,3 +206,68 @@ def test_fetch_routes_maps_ocean_crossing_to_no_route(get_json_mock, settings):
         fetch_routes(origin, destination)
     assert caught.value.code == "no_route"
     assert "Ocean" in caught.value.message
+
+
+@patch("trips.services.routing.get_json")
+def test_fetch_routes_rejects_ferry_only_alternatives(get_json_mock, settings):
+    settings.MAPBOX_TOKEN = "test-token"
+    get_json_mock.return_value = {
+        "code": "Ok",
+        "routes": [
+            {
+                "distance": 5000000,
+                "duration": 200000,
+                "geometry": {
+                    "coordinates": [[31.2, 30.0], [31.3, 30.1], [-21.8, 64.1]],
+                },
+                "legs": [
+                    {
+                        "steps": [{"mode": "ferry"}],
+                        "notifications": [
+                            {"type": "violation", "subtype": "exclude_ferry"},
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    origin = Place("cairo", "Cairo, Egypt", 30.0444, 31.2357)
+    destination = Place("reykjavik", "Reykjavik, Iceland", 64.1466, -21.9426)
+    with pytest.raises(AppError) as caught:
+        fetch_routes(origin, destination)
+    assert caught.value.code == "no_route"
+    assert "overland" in caught.value.message.lower()
+    called_url = get_json_mock.call_args[0][0]
+    assert "exclude=ferry" in called_url
+
+
+@patch("trips.services.routing.get_json")
+def test_fetch_routes_keeps_land_route_when_ferry_alternative_exists(get_json_mock, settings):
+    settings.MAPBOX_TOKEN = "test-token"
+    get_json_mock.return_value = {
+        "code": "Ok",
+        "routes": [
+            {
+                "distance": 100000,
+                "duration": 3600,
+                "geometry": {"coordinates": [[-87.6, 41.8], [-87.5, 41.9]]},
+                "legs": [{"steps": [{"mode": "driving"}], "notifications": []}],
+            },
+            {
+                "distance": 90000,
+                "duration": 3000,
+                "geometry": {"coordinates": [[-87.6, 41.8], [-87.4, 41.85]]},
+                "legs": [
+                    {
+                        "steps": [{"mode": "ferry"}],
+                        "notifications": [{"type": "violation", "subtype": "exclude_ferry"}],
+                    }
+                ],
+            },
+        ],
+    }
+    origin = Place("a", "Chicago", 41.8, -87.6)
+    destination = Place("b", "Milwaukee", 43.0, -87.9)
+    routes = fetch_routes(origin, destination)
+    assert len(routes) == 1
+    assert routes[0].distance_miles > 0

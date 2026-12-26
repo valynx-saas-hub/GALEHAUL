@@ -66,7 +66,7 @@ Render free web services sleep after 15 minutes and can take ~1 minute to wake. 
 **Decision:** never invent geometry. Return 1–3 real routes. UI states the count.
 
 ### B14. Truck-legal routing
-**Decision:** request the best available driving profile. Mapbox driving is acceptable. HGV restrictions are Should, not Must, because the brief scores load only in weather rules.
+**Decision:** request Mapbox `mapbox/driving` with **`exclude=ferry`**. Impossible overland trips (for example Cairo → Iceland) return **422 `no_route`**, not a weather **No Travel** score. Weather **No Travel** is only for threshold violations along a real overland path. HGV lane restrictions remain Should, not Must.
 
 ### B15. Alternative routes on long trips
 OpenRouteService hosted API **forbids alternative routes beyond 100 km**. Chicago→Denver and similar assessment demos would fail.

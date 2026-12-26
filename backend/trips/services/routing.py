@@ -33,7 +33,7 @@ def fetch_routes(origin: Place, destination: Place) -> list[RouteOption]:
         )
 
     cache_key = (
-        "routes:"
+        "routes:v2-noro-ferry:"
         f"{origin.lon:.4f},{origin.lat:.4f}:"
         f"{destination.lon:.4f},{destination.lat:.4f}"
     )
@@ -45,7 +45,8 @@ def fetch_routes(origin: Place, destination: Place) -> list[RouteOption]:
     url = (
         "https://api.mapbox.com/directions/v5/mapbox/driving/"
         f"{coords}?alternatives=true&geometries=geojson&overview=full"
-        f"&steps=false&access_token={quote(token)}"
+        "&steps=true&exclude=ferry&notifications=all"
+        f"&access_token={quote(token)}"
     )
     try:
         payload = get_json(url)
@@ -91,6 +92,8 @@ def fetch_routes(origin: Place, destination: Place) -> list[RouteOption]:
     for index, raw in enumerate(raw_routes[:3]):
         if not isinstance(raw, dict):
             continue
+        if _route_requires_ferry(raw):
+            continue
         geometry = raw.get("geometry") or {}
         coordinates = geometry.get("coordinates") or []
         cleaned = _clean_coordinates(coordinates)
@@ -122,12 +125,34 @@ def fetch_routes(origin: Place, destination: Place) -> list[RouteOption]:
     if not routes:
         raise AppError(
             "no_route",
-            "No driving route was found between those places.",
+            "No overland truck route exists between those places. "
+            "Ocean crossings and ferry-only paths are not supported.",
             status=422,
         )
 
     ROUTE_CACHE.set(cache_key, routes, ttl_seconds=ROUTE_TTL)
     return routes
+
+
+def _route_requires_ferry(raw_route: dict) -> bool:
+    """Mapbox exclude=ferry is best-effort; reject routes that still include ferry legs."""
+    for leg in raw_route.get("legs") or []:
+        if not isinstance(leg, dict):
+            continue
+        for note in leg.get("notifications") or []:
+            if not isinstance(note, dict):
+                continue
+            if note.get("type") != "violation":
+                continue
+            subtype = str(note.get("subtype") or "").lower()
+            if "ferry" in subtype:
+                return True
+        for step in leg.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            if str(step.get("mode") or "").lower() == "ferry":
+                return True
+    return False
 
 
 def _clean_coordinates(raw: object) -> list[list[float]]:
