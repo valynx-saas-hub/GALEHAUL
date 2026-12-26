@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   analyzeTrip,
   ApiError,
@@ -8,6 +8,8 @@ import {
 } from "./api/client";
 import AppFooter from "./components/AppFooter";
 import CheckpointPanel from "./components/CheckpointPanel";
+import ConnectionPill from "./components/ConnectionPill";
+import WorkflowSteps from "./components/WorkflowSteps";
 import ForecastNote from "./components/ForecastNote";
 import HeatmapSlider from "./components/HeatmapSlider";
 import MapView from "./components/MapView";
@@ -34,6 +36,7 @@ type HealthState = "checking" | "ok" | "down" | "unconfigured";
 
 const LOADING_MESSAGE =
   "Resolving places, requesting routes, and scoring weather at each checkpoint ETA.";
+const FAVICON_HREF = `${import.meta.env.BASE_URL}favicon.svg`;
 
 const RISK_RANK: Record<RiskLabel, number> = {
   Unknown: 0,
@@ -365,23 +368,31 @@ export default function App() {
         Skip to map
       </a>
       <header className="topbar">
-        <div className="brand-lockup">
-          <img src="/favicon.svg" alt="" width="36" height="36" />
-          <div>
-            <p className="kicker">Galehaul</p>
-            <h1>Weather-aware truck routing</h1>
+        <div className="topbar-main">
+          <div className="brand-lockup">
+            <img src={FAVICON_HREF} alt="" width="40" height="40" />
+            <div>
+              <p className="kicker">Galehaul</p>
+              <h1>Weather-aware truck routing</h1>
+            </div>
           </div>
+          <ConnectionPill health={health} />
         </div>
         <p className="lede">
-          Compare up to three driving routes using weather at arrival, gross
-          weight, and travel time. Pick a city or address anywhere a road
-          connection exists.
+          Compare up to three overland driving routes using weather at arrival,
+          gross weight, and travel time. Ferries and ocean crossings are not supported.
         </p>
       </header>
 
-      <div className="workspace">
+      <div className={analysis ? "workspace has-analysis" : "workspace"}>
         <div className="rail">
         <aside className="planner">
+          <WorkflowSteps
+            hasAnalysis={Boolean(analysis)}
+            hasSelection={Boolean(selection)}
+          />
+          <div className="planner-section">
+            <h2 className="section-legend planner-heading">Quick start</h2>
           <div className="demo-row" aria-label="Example trips">
             {DEMO_TRIPS.map((trip) => (
               <button
@@ -394,6 +405,7 @@ export default function App() {
                 {trip.label}
               </button>
             ))}
+          </div>
           </div>
 
           <StatusBanner
@@ -408,7 +420,7 @@ export default function App() {
           />
 
           {analysis ? (
-            <>
+            <ResourceSection title="Results">
               <section className="resolved">
                 <p>
                   <strong>Origin. </strong>
@@ -436,13 +448,23 @@ export default function App() {
               <a className="ghost-button show-map" href="#trip-map">
                 Show route map
               </a>
-            </>
+            </ResourceSection>
           ) : null}
 
+          <ResourceSection title={analysis ? "Change trip" : "Plan your trip"}>
           <TripForm
             values={values}
             errors={errors}
-            disabled={false}
+            disabled={health !== "ok"}
+            blockedReason={
+              health === "checking"
+                ? "Waiting for the analysis API to respond."
+                : health === "down"
+                  ? "Fix the API connection above, then analyze."
+                  : health === "unconfigured"
+                    ? "Server routing is not configured (MAPBOX_TOKEN)."
+                    : null
+            }
             submitting={submitting}
             onChange={(next) => {
               setValues(next);
@@ -459,6 +481,7 @@ export default function App() {
               }))
             }
           />
+          </ResourceSection>
 
           {analysis ? null : (
             <p className="empty-copy">
@@ -467,19 +490,6 @@ export default function App() {
             </p>
           )}
         </aside>
-        {analysis ? (
-          <aside className="inspect-dock">
-            <CheckpointPanel
-              analysis={analysis}
-              selectedRouteId={selectedRouteId ?? analysis.recommendation.route_id}
-              selection={selection}
-              onSelect={(next) => {
-                setSelectedRouteId(next.routeId);
-                setSelection(next);
-              }}
-            />
-          </aside>
-        ) : null}
         </div>
 
         <div className="map-stage" id="trip-map">
@@ -522,10 +532,39 @@ export default function App() {
             ))}
           </ul>
         </div>
+
+        {analysis ? (
+          <aside className="inspect-dock">
+            <CheckpointPanel
+              analysis={analysis}
+              selectedRouteId={selectedRouteId ?? analysis.recommendation.route_id}
+              selection={selection}
+              onSelect={(next) => {
+                setSelectedRouteId(next.routeId);
+                setSelection(next);
+              }}
+            />
+          </aside>
+        ) : null}
       </div>
 
       <AppFooter />
     </div>
+  );
+}
+
+function ResourceSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="planner-section">
+      <h2 className="section-legend planner-heading">{title}</h2>
+      {children}
+    </section>
   );
 }
 

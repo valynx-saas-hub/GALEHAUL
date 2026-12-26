@@ -6,6 +6,7 @@ type TripFormProps = {
   values: TripFormValues;
   errors: TripFormErrors;
   disabled: boolean;
+  blockedReason?: string | null;
   submitting: boolean;
   onChange: (values: TripFormValues) => void;
   onSubmit: () => void;
@@ -23,6 +24,7 @@ export default function TripForm({
   values,
   errors,
   disabled,
+  blockedReason,
   submitting,
   onChange,
   onSubmit,
@@ -42,8 +44,12 @@ export default function TripForm({
     onSubmit();
   }
 
+  const blocked = Boolean(blockedReason);
+
   return (
     <form className="trip-form" onSubmit={handleSubmit} noValidate>
+      <fieldset className="form-section" disabled={submitting}>
+        <legend className="section-legend">Corridor</legend>
       <PlaceField
         label="Origin"
         name="origin"
@@ -80,7 +86,10 @@ export default function TripForm({
         }
         onValueChange={(destination) => onChange({ ...values, destination })}
       />
+      </fieldset>
 
+      <fieldset className="form-section" disabled={submitting}>
+        <legend className="section-legend">Timing &amp; load</legend>
       <label>
         Departure
         <input
@@ -152,10 +161,17 @@ export default function TripForm({
         Above 30,000 lb, 45–54 mph wind becomes No Travel. Above 40,000 lb, 35–44
         mph wind becomes Severe.
       </p>
+      </fieldset>
 
-      <button type="submit" disabled={!complete || disabled || submitting}>
-        {submitting ? "Analyzing trip" : "Analyze routes"}
+      <button type="submit" disabled={!complete || disabled || submitting || blocked}>
+        {submitting ? "Analyzing trip…" : "Analyze routes"}
       </button>
+      {!complete && !submitting ? (
+        <p className="submit-hint">Enter origin and destination (2+ characters each) to enable analyze.</p>
+      ) : null}
+      {blocked && blockedReason ? (
+        <p className="submit-hint is-warn">{blockedReason}</p>
+      ) : null}
     </form>
   );
 }

@@ -48,7 +48,7 @@ export default function CheckpointPanel({
 
   return (
     <section className="checkpoint-panel">
-      <h2>Checkpoints · {route.label}</h2>
+      <h2 className="planner-heading">Checkpoints · {route.label}</h2>
       <p className="field-hint">
         Click a row or a map marker. Weather is the forecast hour nearest arrival,
         not the weather at departure. The worst checkpoint on this route opens first.

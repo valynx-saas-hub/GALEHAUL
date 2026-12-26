@@ -62,6 +62,25 @@ export default function MapView({
   }, [analysis, selectedRouteId, selection, heatmapHour, onSelectCheckpoint]);
 
   useEffect(() => {
+    const map = mapRef.current;
+    const container = containerRef.current;
+    if (!map || !container) {
+      return;
+    }
+    const resize = () => {
+      map.resize();
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    window.addEventListener("resize", resize);
+    resize();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", resize);
+    };
+  }, [analysis]);
+
+  useEffect(() => {
     if (!containerRef.current || mapRef.current) {
       return;
     }
@@ -309,7 +328,7 @@ export default function MapView({
         const wide = window.innerWidth > 860;
         map.fitBounds(bounds, {
           padding: wide
-            ? { top: 56, right: 56, bottom: 168, left: 460 }
+            ? { top: 48, right: 36, bottom: 156, left: 36 }
             : { top: 36, right: 36, bottom: 188, left: 36 },
           duration: 600,
         });
@@ -321,6 +340,14 @@ export default function MapView({
   return (
     <>
       <div ref={containerRef} className="map-canvas" />
+      {!analysis ? (
+        <div className="map-empty" aria-hidden="true">
+          <p className="map-empty-title">Route map</p>
+          <p className="map-empty-copy">
+            Analyze a trip to draw up to three driving options with weather-colored checkpoints.
+          </p>
+        </div>
+      ) : null}
       {mapError ? <p className="map-error">{mapError}</p> : null}
     </>
   );

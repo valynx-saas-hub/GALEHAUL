@@ -20,16 +20,27 @@ export default function RouteCards({
 
   return (
     <section className="route-cards" aria-label="Route options">
+      <div
+        className={
+          analysis.recommendation.unsafe
+            ? "recommendation-callout is-unsafe"
+            : "recommendation-callout"
+        }
+      >
+        <p className="recommendation-kicker">
+          {analysis.recommendation.unsafe ? "Unsafe trip" : "Recommendation"}
+        </p>
+        <p className="reason recommendation-reason">
+          {readableReason(analysis.recommendation.reason, analysis.routes)}
+          {analysis.recommendation.unsafe
+            ? " Every option includes No Travel miles."
+            : ""}
+        </p>
+      </div>
       <p className="route-count">
         {analysis.route_count === 1
           ? "Mapbox returned 1 driving route for this trip."
           : `Mapbox returned ${analysis.route_count} driving routes for this trip.`}
-      </p>
-      <p className="reason">
-        {readableReason(analysis.recommendation.reason, analysis.routes)}
-        {analysis.recommendation.unsafe
-          ? " Every option includes No Travel miles, so this trip is marked unsafe."
-          : ""}
       </p>
       {analysis.routes.map((route) => {
         const isRecommended = route.route_id === analysis.recommendation.route_id;
