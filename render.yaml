@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: galehaul-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "false"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: MAPBOX_TOKEN
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
