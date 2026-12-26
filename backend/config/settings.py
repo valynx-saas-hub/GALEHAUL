@@ -100,9 +100,14 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 SPA_ROOT = BASE_DIR / "static" / "spa"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+_on_vercel = bool(os.environ.get("VERCEL") or os.environ.get("VERCEL_ENV"))
 STORAGES = {
     "staticfiles": {
-        "BACKEND": "whitenoise.storage.CompressedStaticFilesStorage",
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if _on_vercel
+            else "whitenoise.storage.CompressedStaticFilesStorage"
+        ),
     },
 }
 
